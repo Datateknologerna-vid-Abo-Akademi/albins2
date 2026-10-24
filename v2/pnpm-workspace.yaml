@@ -1,0 +1,10 @@
+packages:
+  - packages/admin/*
+  - apps/*
+  - apps/*/web
+allowBuilds:
+  esbuild: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - '@cloudflare/workers-types@5.20261024.1'
+  - xss@1.0.17

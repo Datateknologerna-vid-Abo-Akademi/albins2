@@ -1,0 +1,326 @@
+/*
+ * Rich content and editor styling.
+ *
+ * Loaded with the lazy content widget chunk, not with the admin shell. Content
+ * tokens live here because content UI is optional: an app without this package
+ * never defines or ships them.
+ */
+:root {
+  /* Rich content tokens. Content stores var(--cj-content-*) references only,
+     never concrete colors. */
+  --cj-content-color-ink: var(--cj-ink);
+  --cj-content-color-muted: var(--cj-ink-muted);
+  --cj-content-color-accent: var(--cj-accent);
+  --cj-content-color-danger: var(--cj-danger);
+  --cj-content-color-warning: var(--cj-warning);
+  --cj-content-color-info: #2f5f8f;
+
+  --cj-content-highlight-muted: var(--cj-surface-2);
+  --cj-content-highlight-accent: var(--cj-primary-soft);
+  --cj-content-highlight-danger: var(--cj-danger-soft);
+  --cj-content-highlight-warning: color-mix(in oklab, var(--cj-warning) 18%, transparent);
+  --cj-content-highlight-info: color-mix(in oklab, var(--cj-content-color-info) 16%, transparent);
+
+  --cj-content-font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --cj-content-font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --cj-content-font-mono: ui-monospace, SFMono-Regular, 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --cj-content-font-display: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+
+  --cj-content-size-sm: 0.8125rem;
+  --cj-content-size-base: 0.9375rem;
+  --cj-content-size-lg: 1.125rem;
+  --cj-content-size-xl: 1.375rem;
+  --cj-content-size-2xl: 1.75rem;
+}
+
+[data-theme='dark'] {
+  --cj-content-color-info: #8ab4e0;
+}
+
+/*
+ * `.cj-prose` styles both the Tiptap editing surface and the admin preview.
+ * Content HTML only carries semantic var() values for color, background,
+ * font family and font size, so these rules and the tokens above are the
+ * single place themes are resolved. No webfonts.
+ */
+.cj-prose {
+  color: var(--cj-ink);
+  font-family: var(--cj-content-font-sans);
+  font-size: var(--cj-content-size-base);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.cj-prose > * + * {
+  margin-top: 0.85em;
+}
+
+.cj-prose > :first-child {
+  margin-top: 0;
+}
+
+.cj-prose p {
+  margin: 0;
+}
+
+.cj-prose h1,
+.cj-prose h2,
+.cj-prose h3,
+.cj-prose h4 {
+  color: var(--cj-ink);
+  font-family: var(--cj-content-font-sans);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  margin: 1.5em 0 0.45em;
+}
+
+.cj-prose h1 {
+  font-size: 1.7rem;
+}
+
+.cj-prose h2 {
+  font-size: 1.35rem;
+}
+
+.cj-prose h3 {
+  font-size: 1.15rem;
+}
+
+.cj-prose h4 {
+  font-size: 1rem;
+}
+
+.cj-prose h1:first-child,
+.cj-prose h2:first-child,
+.cj-prose h3:first-child,
+.cj-prose h4:first-child {
+  margin-top: 0;
+}
+
+.cj-prose a {
+  color: var(--cj-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.cj-prose a:hover {
+  color: var(--cj-ink);
+}
+
+.cj-prose strong {
+  font-weight: 650;
+}
+
+.cj-prose em {
+  font-style: italic;
+}
+
+.cj-prose u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cj-prose s {
+  text-decoration: line-through;
+}
+
+.cj-prose code {
+  border: 1px solid var(--cj-line);
+  border-radius: 3px;
+  background: var(--cj-surface-2);
+  font-family: var(--cj-content-font-mono);
+  font-size: 0.88em;
+  padding: 0.08em 0.32em;
+}
+
+.cj-prose pre {
+  overflow-x: auto;
+  border: 1px solid var(--cj-line);
+  border-radius: 6px;
+  background: var(--cj-surface-2);
+  padding: 0.8rem 0.9rem;
+}
+
+.cj-prose pre code {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+.cj-prose blockquote {
+  border-left: 2px solid var(--cj-primary);
+  color: var(--cj-ink-muted);
+  font-style: italic;
+  margin: 1.2em 0;
+  padding: 0.1em 0 0.1em 1em;
+}
+
+.cj-prose blockquote p + p {
+  margin-top: 0.65em;
+}
+
+.cj-prose ul,
+.cj-prose ol {
+  margin: 0.85em 0;
+  padding-left: 1.4em;
+}
+
+.cj-prose ul {
+  list-style: disc;
+}
+
+.cj-prose ol {
+  list-style: decimal;
+}
+
+.cj-prose li + li {
+  margin-top: 0.22em;
+}
+
+.cj-prose li::marker {
+  color: var(--cj-ink-muted);
+}
+
+.cj-prose li > ul,
+.cj-prose li > ol {
+  margin: 0.3em 0;
+}
+
+.cj-prose hr {
+  border: 0;
+  border-top: 1px solid var(--cj-line);
+  margin: 1.6em 0;
+}
+
+.cj-prose img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  border: 1px solid var(--cj-line);
+  border-radius: 5px;
+}
+
+.cj-prose mark {
+  border-radius: 2px;
+  background: var(--cj-content-highlight-warning);
+  color: inherit;
+  padding: 0 0.1em;
+}
+
+.cj-prose .ProseMirror-selectednode {
+  outline: 2px solid var(--cj-focus);
+  outline-offset: 2px;
+}
+
+/* Syntax highlighting uses theme tokens. */
+.cj-prose .hljs-comment,
+.cj-prose .hljs-quote {
+  color: var(--cj-ink-muted);
+  font-style: italic;
+}
+
+.cj-prose .hljs-keyword,
+.cj-prose .hljs-selector-tag,
+.cj-prose .hljs-literal {
+  color: var(--cj-accent);
+}
+
+.cj-prose .hljs-string,
+.cj-prose .hljs-regexp,
+.cj-prose .hljs-addition {
+  color: var(--cj-success);
+}
+
+.cj-prose .hljs-number,
+.cj-prose .hljs-symbol,
+.cj-prose .hljs-variable,
+.cj-prose .hljs-template-variable {
+  color: var(--cj-warning);
+}
+
+.cj-prose .hljs-title,
+.cj-prose .hljs-section,
+.cj-prose .hljs-name,
+.cj-prose .hljs-built_in,
+.cj-prose .hljs-type {
+  color: var(--cj-content-color-info);
+}
+
+.cj-prose .hljs-deletion {
+  color: var(--cj-danger);
+}
+
+.cj-editor {
+  overflow: hidden;
+  border: 1px solid var(--cj-line);
+  border-radius: 6px;
+  background: var(--cj-surface);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.cj-editor:focus-within {
+  border-color: var(--cj-primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--cj-primary) 20%, transparent);
+}
+
+.cj-editor[data-invalid='true'] {
+  border-color: var(--cj-danger);
+}
+
+.cj-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--cj-line);
+  background: color-mix(in oklab, var(--cj-surface-2) 55%, var(--cj-surface));
+  padding: 4px 5px;
+}
+
+.cj-editor-surface {
+  min-height: 17rem;
+  padding: 0.9rem 1rem;
+  outline: none;
+}
+
+.cj-editor-surface:focus {
+  outline: none;
+}
+
+.cj-editor-surface p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--cj-ink-muted);
+  pointer-events: none;
+}
+
+.cj-editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--cj-line);
+  padding: 0.4rem 0.7rem;
+  color: var(--cj-ink-muted);
+  font-size: 11px;
+}
+
+.cj-editor-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 1px solid var(--cj-line-strong);
+  border-radius: 3px;
+}
+
+.cj-editor-preview {
+  max-height: 65vh;
+  overflow-y: auto;
+}

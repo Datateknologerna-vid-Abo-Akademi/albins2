@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "albins-v2-web",
+  "compatibility_date": "2026-09-01",
+  // Static assets only. A page request is served by the asset layer and never
+  // runs a Worker; /api/* is routed to albins-v2-api before it reaches here.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

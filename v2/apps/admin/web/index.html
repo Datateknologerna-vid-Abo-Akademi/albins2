@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Albins admin: manage the songbook songs and categories." />
+    <meta name="theme-color" content="#f6f2e9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/Albin.svg" type="image/svg+xml" />
+    <title>Albins admin</title>
+    <!--
+      Critical paint colour so the shell never flashes white. The CSP for the
+      admin shell allows inline styles but not inline scripts, so the theme
+      bootstrap is a same-origin file loaded synchronously below.
+    -->
+    <style>
+      html {
+        background-color: #f6f2e9;
+      }
+      html[data-theme='dark'] {
+        background-color: #141412;
+      }
+      body {
+        margin: 0;
+      }
+    </style>
+    <script src="/theme-boot.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Albins admin requires JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

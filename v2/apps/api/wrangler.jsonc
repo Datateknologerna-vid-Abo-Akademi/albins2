@@ -1,0 +1,25 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "albins-v2-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  // Local and preview traffic only until cutover. At cutover this Worker gets
+  // the albins.app/api/unlock*, /api/songbook* and /api/session* routes and
+  // workers_dev is turned off.
+  "workers_dev": true,
+  "preview_urls": true,
+  "vars": {
+    "TURNSTILE_HOSTNAMES": "albins.app"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "albins-v2",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

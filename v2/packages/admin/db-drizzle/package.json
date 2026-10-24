@@ -1,0 +1,16 @@
+{
+  "name": "@albins/admin-db-drizzle",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "sideEffects": false,
+  "dependencies": {
+    "@albins/admin-core": "workspace:*",
+    "@albins/admin-kernel": "workspace:*",
+    "drizzle-orm": "0.45.4"
+  }
+}

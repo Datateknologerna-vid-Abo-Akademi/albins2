@@ -1,0 +1,3 @@
+# Local development only. Copy to .dev.vars (gitignored) and change the token.
+# The setup endpoint refuses to create the first administrator without it.
+SETUP_TOKEN=dev-setup-token-change-me

@@ -1,0 +1,30 @@
+{
+  "name": "albins-v2",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc -p apps/public/tsconfig.json --noEmit && tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit && tsc -p apps/admin/web/tsconfig.json --noEmit",
+    "build:public": "pnpm --filter @albins/public build",
+    "build:admin": "pnpm --filter @albins/admin-web build",
+    "build": "pnpm run build:public && pnpm run build:admin",
+    "dev:public": "pnpm --filter @albins/public dev",
+    "dev:api": "pnpm --filter @albins/api dev",
+    "dev:admin": "pnpm --filter @albins/admin dev",
+    "dev:admin-web": "pnpm --filter @albins/admin-web dev",
+    "db:generate": "pnpm --filter @albins/admin db:generate",
+    "db:migrate:local": "pnpm --filter @albins/admin db:migrate:local",
+    "seed:sql": "tsx scripts/songbook-sql.ts",
+    "check:parity": "tsx scripts/check-parity.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261024.1",
+    "@types/node": "24.19.2",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "wrangler": "4.152.0"
+  }
+}

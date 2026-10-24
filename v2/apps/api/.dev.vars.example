@@ -1,0 +1,7 @@
+# Local development only. Copy to .dev.vars (gitignored).
+# SESSION_SIGNING_SECRET signs the public session token. TURNSTILE_SECRET is
+# the Turnstile siteverify secret. Use the same values as production only when
+# you intend old session tokens to keep working.
+SESSION_SIGNING_SECRET=dev-session-secret-change-me
+TURNSTILE_SECRET=dev-turnstile-secret-change-me
+TURNSTILE_HOSTNAMES=albins.app
