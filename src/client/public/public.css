@@ -333,6 +333,13 @@
 }
 .public-search input::placeholder { color: #52617b; opacity: 1; }
 
+.public-main--reader { display: flex; flex-direction: column; }
+
+/* Center the card and its hints in the space above the footer. Auto margins,
+   not justify-content, so a song taller than the viewport still starts at the
+   top and stays scrollable instead of being clipped above the fold. */
+.public-main--reader .public-reader { margin-block: auto; }
+
 .public-reader { width: 100%; overflow-x: hidden; }
 
 .public-stack {

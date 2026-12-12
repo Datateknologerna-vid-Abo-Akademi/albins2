@@ -88,7 +88,7 @@ function PublicLayout() {
           main.current?.focus()
           main.current?.scrollIntoView()
         }}>Skip to content</a>
-        <main className={`public-main${atHome ? ' public-main--home' : ''}`} id="albins-main" tabIndex={-1} ref={main}>
+        <main className={`public-main${atHome ? ' public-main--home' : ''}${path.startsWith('/song/') ? ' public-main--reader' : ''}`} id="albins-main" tabIndex={-1} ref={main}>
           {atHome || library ? <Outlet /> : null}
           {library && <SyncPanel book={book} />}
         </main>
