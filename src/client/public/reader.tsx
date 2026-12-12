@@ -224,7 +224,7 @@ export function Reader({ song, prev, next, onNavigate }: {
 
   return (
     <div className="public-reader">
-      <div className="public-stack" ref={stack}>
+      <div className={`public-stack${advancing ? ' public-stack--settling' : ''}`} ref={stack}>
         {prev && <article ref={prevSheet} className="public-sheet public-sheet--peek" style={peek('prev', prev)} aria-hidden="true">{body(prev)}</article>}
         <article className={`public-sheet public-sheet--active${dragging ? ' public-sheet--dragging' : ''}${shuffle}`}
           style={activeStyle} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>

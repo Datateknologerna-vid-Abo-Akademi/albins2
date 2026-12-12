@@ -348,6 +348,13 @@
   position: relative;
 }
 
+/* While the height animates to a shorter card, the outgoing card is still in
+   flow and would poke out below the stack. Clip only the bottom edge, with
+   room at the sides for the peeks and their shadows. */
+.public-stack--settling {
+  clip-path: inset(-2rem 0 0 0);
+}
+
 .public-sheet {
   --public-sheet-padding: clamp(0.75rem, 0.9rem + 0.5vw, 1.25rem);
   display: flex;
@@ -397,13 +404,13 @@
 
 @keyframes public-shuffle-right {
   0% { transform: translateX(var(--public-start-offset)) scale(var(--public-start-scale)) rotate(var(--public-start-rotate)); opacity: 1; }
-  40% { transform: translateX(110%) scale(1) rotate(5deg); opacity: 1; }
-  100% { transform: translateX(5%) scale(0.96) rotate(0deg); opacity: 0.5; }
+  35% { transform: translateX(105%) scale(1) rotate(5deg); opacity: 1; }
+  100% { transform: translateX(115%) scale(0.94) rotate(2deg); opacity: 0; }
 }
 @keyframes public-shuffle-left {
   0% { transform: translateX(var(--public-start-offset)) scale(var(--public-start-scale)) rotate(var(--public-start-rotate)); opacity: 1; }
-  40% { transform: translateX(-110%) scale(1) rotate(-5deg); opacity: 1; }
-  100% { transform: translateX(-5%) scale(0.96) rotate(0deg); opacity: 0.5; }
+  35% { transform: translateX(-105%) scale(1) rotate(-5deg); opacity: 1; }
+  100% { transform: translateX(-115%) scale(0.94) rotate(-2deg); opacity: 0; }
 }
 .public-sheet--shuffle-right { animation: public-shuffle-right 500ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
 .public-sheet--shuffle-left { animation: public-shuffle-left 500ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
