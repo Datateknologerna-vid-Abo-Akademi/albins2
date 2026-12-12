@@ -1,415 +1,172 @@
-# Albins on Cloudflare Workers
+# Albins
 
-Albins is Datateknologerna's digital songbook. This repository holds the whole
-service: Payload CMS 3 and Next.js 16 running on Cloudflare Workers with a D1
-database. It serves the public start screen, the session and songbook API, and
-the Payload admin panel used to edit the content.
-
-## Prerequisites
-
-- Node.js 20.9 or newer
-- pnpm 10 or newer
-- No Cloudflare account is needed for local development
-
-## Setup
-
-```sh
-pnpm install
-```
-
-Copy `.dev.vars.example` to `.dev.vars` (gitignored) and fill in the secrets.
-`pnpm dev` reads `.env` instead of `.dev.vars`, so for a local dev server
-either create `.env` with the same variables or export them in the shell:
-
-```sh
-export PAYLOAD_SECRET="$(openssl rand -hex 32)"
-export SESSION_SIGNING_SECRET="$(openssl rand -hex 32)"
-```
-
-`.dev.vars.example` suggests the widget's real site key and secret, plus
-`localhost` and `127.0.0.1` as the reported hostnames. Passing the gate locally
-needs all three, which means the widget must have `localhost` registered.
-
-To exercise only the rejection paths, Cloudflare's always-pass test keys work:
-set `TURNSTILE_SECRET` to `1x0000000000000000000000000000000AA`,
-`TURNSTILE_SITE_KEY` to `1x00000000000000000000AA` and `TURNSTILE_HOSTNAMES` to
-`example.com`. The gate then always returns 403, because the test keys return
-`success: true` and `hostname: "example.com"` but no `action`, so the action
-check rejects them. That is the intended behaviour, not a bug.
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `PAYLOAD_SECRET` | yes | Signs admin sessions and tokens. A secret. |
-| `SESSION_SIGNING_SECRET` | yes | HMAC key for the `/api/songbook` session token. A secret. |
-| `TURNSTILE_SECRET` | yes | Verifies the Turnstile response token in `POST /api/session`. A secret. The route fails closed without it and never issues a token. |
-| `TURNSTILE_SITE_KEY` | yes | Public site key rendered into the start screen. A plain var in `wrangler.jsonc`, safe to commit. |
-| `TURNSTILE_HOSTNAMES` | yes | Comma separated hostnames that siteverify must report. A plain var in `wrangler.jsonc`. An empty list rejects every request rather than allowing any hostname. |
-
-`PAYLOAD_SECRET`, `SESSION_SIGNING_SECRET` and `TURNSTILE_SECRET` are secrets
-that must never be committed. Locally they live in `.dev.vars`; in a deployment
-they are set with `wrangler secret put` (see Deploy below).
+Albins is Datateknologerna's digital songbook. The React and TanStack Router app is served as static assets from one Cloudflare Worker. Only `/api` requests run Hono. Next.js, Payload and the separate API/admin Workers are not part of this deployment.
 
 ## Local development
 
-The D1 binding is provided by wrangler's local platform proxy, so `next dev`
-and the Payload CLI do not need a running `wrangler dev` process and no
-Cloudflare account. Both share the same local database file under
-`.wrangler/state`, which is gitignored.
+Use Node.js 24 and the pinned pnpm version from `package.json`.
 
 ```sh
-# 1. Generate or update migrations when the schema changes.
-pnpm migrate:create --name add-something
-
-# 2. Apply the migrations to the local D1 database.
+pnpm install --frozen-lockfile
 pnpm migrate
-
-# 3. Seed the local database from the read-only production export.
-#    The script is idempotent: rerunning it updates instead of duplicating.
-pnpm import:songs
-
-# 4. Start the dev server on http://localhost:3000.
 pnpm dev
 ```
 
-Deleting `.wrangler/state` starts from an empty database, after which steps 2
-and 3 have to be repeated.
-
-`pnpm import:songs` reads `.migration/songs-export.json` by default and accepts
-an override through `SONGS_EXPORT_PATH`. The export is a read-only copy of the
-production corpus, and `.migration/` stays gitignored. The script is a local
-and CI script: it runs through `payload run` and is never imported by the
-Worker.
-
-## Routes
-
-| Route | Description |
-| --- | --- |
-| `GET /` | Public start screen: the Albin logo, the button that solves the Turnstile challenge and posts the resulting `cf-turnstile-response` token to `POST /api/unlock`, then stores the session token it receives under `auth` in `localStorage` and seeds the category cache from the songbook in the same response. |
-| `POST /api/session` | Requires a valid Turnstile response token, then returns `{ "token": "...", "expiry": "<ISO 8601>" }`. The token is an HMAC-SHA256 signed, stateless session token valid for 12 hours. |
-| `POST /api/unlock` | Same challenge, and answers with `{ "token": "...", "expiry": "<ISO 8601>", "songbook": { ... } }` in one response, so the start screen needs one request instead of two. Every challenge failure is the same `403 {"detail": "Forbidden."}` `POST /api/session` returns, and never a token. |
-| `GET /api/songbook` | Requires `Authorization: Bearer <token>`. Returns the songbook with its categories and songs, using the field names `category_name`, `audio`, `page_number` and `negative_page_number`. Responds `401` with `{"detail": "..."}` for a missing, invalid or expired token. |
-| `GET /admin` | Payload admin panel. The first user created there becomes an admin. |
-| `/api/*` | Payload's own REST and GraphQL API. |
-
-`/api/session`, `/api/unlock` and `/api/songbook` send `Cache-Control: no-store`
-and are dynamic.
-
-## The api Worker
-
-The public read path is served by a second, small Worker rather than by the
-Next.js one. The Next.js isolate evaluates Next, Payload's admin and the rest of
-a bundle of several megabytes before it can answer the first request of a
-session, which measured 275 to 605 ms of CPU against 13 to 50 ms warm. The
-songbook read does not need any of that: `content_html` is rendered when a song
-is written, so the read path needs neither Payload nor the Lexical converter.
-
-| | |
-| --- | --- |
-| Entry point | `src/api-worker/index.ts`, compiled by wrangler itself |
-| Config | `wrangler.api.jsonc`, Worker name `albins-api` |
-| Routes | `albins.app/api/unlock*` and `albins.app/api/songbook*` only, so `albins.app/*` stays with the Next.js Worker |
-| Bindings | the same `DB` D1 database, `TURNSTILE_HOSTNAMES` as a var, and the two secrets |
-| Imports | nothing from Next, Payload, Lexical or React |
-
-It shares `src/lib/session.ts`, `src/lib/songbook.ts` and `src/lib/turnstile.ts`
-with the Next.js routes, so the response shape and the challenge checks have one
-implementation. Both endpoints also exist in the Next app, as
-`src/app/api/unlock/route.ts` and `src/app/api/songbook/route.ts`, so `pnpm dev`
-has them without wrangler.
-
-Every response carries `x-albins-api: 1`, which says from the outside which
-Worker answered a request. The Worker is reachable only through its two routes:
-`workers_dev` and preview URLs are off, so there is no third public entry point.
-
-## Frontend
-
-`src/app/(frontend)/` serves the whole public client. It is the client that used
-to live in the Vite application, carried across unchanged: the same CSS, the
-same markup, the same swipe and peek engine, the same ranked search and the same
-`localStorage` layer. Only the routing is translated, from react-router to App
-Router.
-
-| Route | File |
-| --- | --- |
-| `/` | `src/app/(frontend)/page.tsx`, rendering `unlock.tsx` |
-| `/categories` | `src/app/(frontend)/categories/page.tsx` |
-| `/songs?category=NAME` | `src/app/(frontend)/songs/page.tsx` |
-| `/search` | `src/app/(frontend)/search/page.tsx` |
-| `/song/[id]` | `src/app/(frontend)/song/[id]/page.tsx` |
-| everything else | `src/app/(frontend)/not-found.tsx`, which redirects to `/` |
-
-`src/app/(frontend)/components/`, `services/` and `utils/` hold the ported
-modules, and `styles/` holds the stylesheets. `src/app/(frontend)/styles.css` is
-the single global entry point and imports them in the order the old client
-applied them.
-
-The client talks to `GET /api/songbook` with `Authorization: Token <token>` and
-caches the result in `localStorage` under `albins:categories` for 12 hours. It
-reads the session it stored under `auth`; a page without a token sends the
-visitor back to `/`.
-
-Every route except `/` reads that session on the client, so a plain HTTP request
-returns the server-rendered loading or redirect state. Open the routes in a
-browser to see content, and serve the dev server as `localhost`: Next blocks its
-assets for an origin that is not listed in `allowedDevOrigins`, so
-`127.0.0.1` renders the HTML without client JavaScript.
-
-## Offline support
-
-`public/service-worker.js` and `public/offline.html` are the worker and the
-fallback page the old client shipped. The layout registers the worker in
-production builds only, as the old client did.
-
-The precache list had to change, because it named files this app does not serve:
-
-| Old entry | Reason | New entry |
-| --- | --- | --- |
-| `/index.html` | No such file; the route group serves `/` | `/` |
-| `/favicon.ico` | No such file; the icon is `/Albin.svg` | `/Albin.svg` |
-| `/` | Unchanged | `/` |
-| `/offline.html` | Unchanged | `/offline.html` |
-| - | The other client routes | `/categories`, `/search` |
-
-The navigation fallback uses `/` as its shell, for the same reason. The runtime
-cache no longer matches `/api/songbook/` with a trailing slash, because the
-route is `GET /api/songbook`. The old client's cache names, its admin path
-bypass, its asset cache and its 20 entry runtime cache limit are unchanged.
-
-## Turnstile
-
-`POST /api/session` is gated on a Cloudflare Turnstile challenge, so a script
-that calls the API directly cannot obtain a session token. The start screen
-solves the challenge and posts the resulting `cf-turnstile-response` token.
-`POST /api/unlock` runs the same challenge through the same shared code in
-`src/lib/turnstile.ts`, and answers with the token and the songbook together.
-
-The server requires all three of:
-
-- `success === true` from siteverify
-- `action === "session"`, matching the widget's `data-action`
-- a reported `hostname` present in `TURNSTILE_HOSTNAMES`
-
-It fails closed. A missing token, an unexpected action, an unexpected hostname,
-an unconfigured allowlist, a network error, a non-2xx response and a missing
-`TURNSTILE_SECRET` all refuse to issue a token, and every challenge failure
-returns the same `403 {"detail": "Forbidden."}` so a caller cannot learn which
-check rejected it. The reason is logged server side only. Turnstile response
-tokens are single use, so the client resets the widget before a retry.
-
-`TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAMES` are plain `vars`. The secret is
-set with:
+Vite serves both the app and the local Worker on port 5173. To exercise the production build and service worker, use `pnpm build` then `pnpm preview`. The dev and preview databases are local. `.dev.vars.example` documents the optional local setup for real Cloudflare authentication. There are no development bypasses in the Worker. Automated tests use synthetic songs, simulated Siteverify/JWKS replies, and an isolated local D1 database.
 
 ```sh
-wrangler secret put TURNSTILE_SECRET
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm exec wrangler deploy --dry-run
 ```
 
-The widget must have every hostname it is served from registered. The Worker is
-served from `albins.app` only. `www.albins.app` is redirected to the apex by a
-zone level Redirect Rule in Cloudflare rather than by this app, so `www` must
-not be bound to the Worker as a custom domain: if it were, those requests would
-reach the app with a hostname the gate does not accept and would fail closed
-with a `403`. The `www` DNS record still has to stay proxied for the rule to
-run, and it must not point at a retired origin. Never put `localhost`,
-`127.0.0.1` or `example.com` in a deployed `TURNSTILE_HOSTNAMES` value.
+## How the songbook works
 
-## Access control
+- The first press of Skål verifies the visitor with Turnstile, and the Worker issues a short-lived HttpOnly cookie. The category list comes back first, about a kilobyte, so the app opens into the categories while the songs finish arriving in the background. The complete book is then saved in IndexedDB using Dexie. The PWA caches the static shell, not the API or admin assets.
+- Reopen the app or a song link offline. Browsing, title and full-lyric search, page-number lookup and the reader all run locally without contacting the server.
+- When online, a small revision check runs in the background. The revision changes in the same D1 transaction as the content, so it doubles as the cache key.
+- The full payload is sealed before it leaves the Worker: gzip, then AES-GCM with a key derived from `SESSION_SIGNING_SECRET` and the revision (HKDF-SHA256). The summary response carries that key, and the client opens the payload with WebCrypto. The bytes on the wire are opaque, and the sealed body is smaller than the JSON it replaces.
+- The edge cache is per colo and keyed by that revision: `/api/songbook/version` is cached for 30 seconds, the summary and full snapshot for 300 seconds under keys that contain the revision. A write rotates the revision, which makes the next request a miss that repopulates the cache; no purge is needed. Gated responses still validate the download cookie on every request on purpose, so they execute the Worker even on a hit; only the D1 query and JSON serialisation are skipped. The client keeps `private, no-store` because IndexedDB, not the HTTP cache, is its store.
+- `/admin` loads a separate editor bundle. Editorial CRUD covers categories, song metadata and lyrics. The API validates Access JWTs, request origin and Zod inputs; imported and edited lyrics go through the same HTML sanitizer. Categories in use cannot be deleted until their songs are moved or removed.
+- Every content write also appends to `audit_log` in the same D1 batch, so a change and its record commit together. An entry stores the Access email and subject claim, the action, the affected song or category, and the fields that changed; lyrics are recorded as a character count rather than copied. The editor's Logg tab reads the last 50 entries and pages back through them. The log is read-only in the app: there is no endpoint that edits or deletes entries. Nothing prunes it yet, so trim it on a schedule you are comfortable with, for example `DELETE FROM audit_log WHERE at < (unixepoch('now', '-365 day') * 1000);`.
 
-The `songbooks`, `categories` and `songs` collections are readable only by an
-authenticated admin user, so Payload's own REST and GraphQL API is not a public
-scrape surface. An unauthenticated `GET /api/songs` returns an empty document
-list rather than content.
+Turnstile adds friction to bulk download. It cannot stop someone who has obtained an offline copy from extracting it, and that copy does not expire. Do not cache `/api/*` at the CDN. If traffic warrants it, add an edge rate limit to `POST /api/session` and `GET /api/songbook` outside the app.
 
-Public content is served exclusively by `GET /api/songbook`, which checks the
-signed session token and then reads the `songbooks`, `categories` and `songs`
-tables from D1 directly instead of going through the Payload Local API, because
-Payload's initialisation is the largest cost on a cold isolate. The session
-token is the gate, so no Payload user is involved.
+## Migrate the corpus
 
-Writes to content require the `admin` or `editor` role. Creating and deleting
-users requires `admin`, and only an `admin` may change the `roles` field.
+Use a new D1 database. Do not apply these migrations to the existing Payload or prototype database. Keep the old app and database intact for rollback.
 
-## The first user
+1. Take a final authenticated export from the previous songbook API, using a local or approved operator environment. Save the single songbook object (not the session response) as `.migration/songbook-reference.json`. A previous export in that format also works for rehearsals. Never commit the export.
+2. Prepare import SQL, apply the migrations, and load the SQL into an empty database. Rehearse locally first:
 
-Payload bootstraps the panel through an unauthenticated first-user flow that is
-available only while the `users` collection is empty, and that flow is **not**
-gated by collection access control. Two consequences matter:
+   ```sh
+   pnpm import:songs
+   pnpm migrate
+   pnpm exec wrangler d1 execute DB --local --file .migration/albins-import.sql
+   ```
 
-- Create the first user immediately after the first deploy. Until it exists,
-  anyone who finds `/admin` can claim it.
-- The form defaults the role to `editor`, and an editor can neither create users
-  nor change roles, so that default would lock administration out for good. A
-  `beforeChange` hook on `users` therefore forces the first account to
-  `roles: ["admin"]` whatever the request asked for.
+   `pnpm import:songs [source.json] [output.sql]` validates and sanitizes the export without touching D1. It preserves song/category IDs and both page numbers. It intentionally does not delete or overwrite rows, and refuses to overwrite an existing output file. Use a fresh database for another rehearsal. If import fails, inspect the database before retrying instead of assuming it is empty.
+3. Compare category and song counts, representative formatted lyrics, `/song/:id` links, and both page-number searches with the old app. Existing editor accounts and sessions are not imported. Set up editors in Access instead. Browsers download the new edition once.
 
-## Password hashing on Workers
+To seed a clone with synthetic content, pass `tests/demo-songbook.json` as the source. Schema changes use `pnpm migrate:create --name <name>`; check in the generated migration and metadata.
 
-Payload hashes passwords with PBKDF2 at 600,000 iterations, and workerd refuses
-any count above 100,000, so on Cloudflare **no user can be created or logged in
-at all**. There is no option for it in `auth`, so `patches/payload@3.90.2.patch`
-lowers the constant to the runtime ceiling.
+## Cutover from the Payload stack
 
-That patch is load-bearing: the stored hash prefix does not record the iteration
-count, so the reader uses the same constant. Removing the patch, or upgrading
-Payload without re-applying it, breaks login for every existing user rather than
-merely weakening it. After any Payload upgrade, check that the constant is
-patched and that `POST /api/users/login` still returns `200`.
+The old Worker (`albins`) and its database stay deployed and unchanged until the new Worker owns the route. The data path in this section has been rehearsed: exporting production and importing it into a fresh database yields 14 categories, 260 songs, and 260 lyric bodies whose SHA-256 hashes match the source row for row.
 
-Note also that rotating `PAYLOAD_SECRET` does not log anyone out. Payload 3 keeps
-sessions in the `users_sessions` table, so revocation means deleting the session
-row.
+Prerequisites: Wrangler authenticated to the right account, `CLOUDFLARE_ACCOUNT_ID` exported, Node 24.
 
-## Collections
+### 1. Freeze edits and export
 
-- `users`: Payload auth with `email`, `password` and `roles` (`admin`, `editor`).
-- `songbooks`: `name`, unique.
-- `categories`: `name`, `order`, `songbook`. A unique index enforces one name
-  per songbook.
-- `songs`: `title`, `melody`, `author`, `content` (Lexical), `pageNumber`,
-  `negativePageNumber`, `order`, `category`.
-
-Ordering is kept in explicit `order` numbers that use increments of 10. The
-`orderable` plugin is deliberately not used: it renders a blank admin page on
-Workers.
-
-## Migrations
-
-Migrations live in `src/migrations` and are generated by
-`pnpm migrate:create`. `pnpm migrate` applies them to the local database under
-`.wrangler/state`.
-
-Do not rely on `NODE_ENV=production pnpm migrate` to reach Cloudflare. It is
-meant to, through wrangler's remote bindings, but it does not: miniflare keys its
-local D1 state by `database_id`, so putting the real id in `wrangler.jsonc`
-silently creates a fresh **local** database and the migration lands there. This
-was confirmed against the live database, which stayed empty. Always verify the
-remote one:
+Ask editors to stop, then export the three content tables. Only songbooks, categories and songs are read; Payload users, password hashes and sessions never leave production.
 
 ```sh
-wrangler d1 execute albins --remote --command "select count(*) from songs"
+pnpm export:legacy --json .migration/prod-songbook.json --sql .migration/prod-songbook.sql
 ```
 
-## Build
+The script prints the category and song counts and refuses to write anything if a song points at a missing category. Compare the counts with the database you expect to leave behind.
+
+### 2. Create and load the new database
 
 ```sh
-pnpm typecheck                  # tsc --noEmit
-pnpm build                      # next build --webpack
-pnpm build:worker               # opennextjs-cloudflare build, writes .open-next/worker.js
-pnpm preview                    # build and serve the Worker bundle locally
-pnpm generate:cloudflare-types  # regenerate cloudflare-env.d.ts from wrangler.jsonc
+pnpm exec wrangler d1 create albins-single-worker
 ```
 
-`pnpm build` builds the Next.js app. `pnpm build:worker` is the OpenNext step that
-turns it into a Worker, and it runs the Next.js build itself, so it does not need
-`pnpm build` first. The entry point in `wrangler.jsonc` is `.open-next/worker.js`,
-which only `build:worker` produces, so that is the command a deploy pipeline has
-to run.
-
-Do not point a build pipeline at `pnpm build` and do not redefine `build` to run
-the OpenNext build: the OpenNext build invokes the package `build` script to
-build the Next.js app, so either mistake leaves no Worker bundle or recurses
-until the runner cancels it. That recursion is what a Workers Builds run did when
-`build` briefly meant `opennextjs-cloudflare build`.
-
-`.github/workflows/checks.yml` runs `pnpm install --frozen-lockfile`,
-`pnpm typecheck` and `pnpm build` on pull requests and on pushes to `main`.
-
-The Next.js build runs with webpack rather than Turbopack. Payload asks the
-bundler to keep `drizzle-kit` external, because it is a dependency of the SQL
-adapters rather than a direct dependency of this app, and Turbopack emits that
-external under a mangled module name that the OpenNext bundler then cannot
-resolve.
-
-## Deploy
-
-Create the D1 database once and put its id in `wrangler.jsonc` in place of the
-placeholder:
+Put the returned `database_id` into `wrangler.jsonc`, then apply the migrations and the export to the empty database:
 
 ```sh
-wrangler d1 create albins
+pnpm exec wrangler d1 migrations apply DB --remote
+pnpm exec wrangler d1 execute DB --remote --file .migration/prod-songbook.sql
+pnpm exec wrangler d1 execute DB --remote --command "select (select count(*) from categories) as categories, (select count(*) from songs) as songs, (select count(*) from songs where content_html is not null) as with_lyrics"
 ```
 
-Build and deploy, then set the three secrets. `TURNSTILE_SITE_KEY` and
-`TURNSTILE_HOSTNAMES` are plain vars in `wrangler.jsonc` and are deployed with
-the script:
+Expected: 14 categories, 260 songs, 260 with lyrics. The import refuses to overwrite, so if it fails halfway, inspect the database before rerunning; starting from a fresh database is the safe path.
+
+### 3. Access applications
+
+Zero Trust is not enabled on the account yet. Enable it on the Free plan, pick the team domain (for example `datateknologerna`), and choose a login method; One-time PIN works without an identity provider, and Google or another IdP can be added later.
+
+Create **one** self-hosted Access application on `albins.app/admin`, with an Allow policy for the editors (named emails or an IdP group).
+
+The editor UI and its JSON API both live under that path: the app is served at `/admin`, and the API is at `/admin/api/*`. One application means one Access session, which is the point. Two applications (`/admin` and a separate `/admin/api`) hold separate sessions, and the editor's `fetch` calls cannot complete an Access login redirect, so the UI loads and then fails on its first data request.
+
+`ACCESS_AUD` is the audience of that application, and `ACCESS_TEAM_DOMAIN` is the exact HTTPS team domain. The application inherits the identity provider and MFA configured in Zero Trust, and removing an editor is done there.
+
+Every admin API route fails closed without a valid assertion, so deploying before Access exists cannot expose data. It only makes the editor unusable until the app is in place. A staging hostname needs its own application and its own audience; keep one audience per deployment rather than accepting both.
+
+### 4. Secrets and Turnstile
 
 ```sh
-pnpm build:worker
-wrangler deploy
-wrangler secret put PAYLOAD_SECRET
-wrangler secret put SESSION_SIGNING_SECRET
-wrangler secret put TURNSTILE_SECRET
+openssl rand -hex 32   # SESSION_SIGNING_SECRET, never reuse the old value
+pnpm exec wrangler secret put SESSION_SIGNING_SECRET
+pnpm exec wrangler secret put TURNSTILE_SECRET
 ```
 
-The api Worker is deployed separately, from its own config:
+`TURNSTILE_SECRET` is the existing widget's secret, the same one the old Worker holds. The new Worker checks the `session` action and the hostname, so the widget must allow the serving hostname. For a staging hostname, add it to the widget's domains and to `TURNSTILE_HOSTNAMES`; remove it from the allowlist before the final deployment so production accepts only `albins.app`.
+
+### 5. Stage the deployment
+
+`wrangler.jsonc` has no route, so a deploy is not public. Attach a temporary custom domain and verify:
 
 ```sh
-wrangler secret put TURNSTILE_SECRET -c wrangler.api.jsonc
-wrangler secret put SESSION_SIGNING_SECRET -c wrangler.api.jsonc
-wrangler deploy -c wrangler.api.jsonc
+pnpm build
+pnpm exec wrangler deploy --config dist/albins_single_worker/wrangler.json --domain next.albins.app
 ```
 
-Both secrets must be the values the `albins` Worker already has.
-`SESSION_SIGNING_SECRET` in particular: `POST /api/unlock` on one Worker issues
-a token that `GET /api/songbook` verifies, and while a client that predates this
-change still exchanges its challenge through `POST /api/session` on the `albins`
-Worker, a different key there rejects every session token a visitor already
-holds. Setting the two Workers to the same key is what makes attaching the
-routes safe before the new client bundle is deployed.
+Check, against the real corpus: the start screen and a Turnstile download, categories, search on title, lyric and both page numbers, a song with two page numbers, an offline reload, the editor redirect to Access, one save, and the new Logg entry. The browser tests cover the same paths with synthetic data, but only the staged deployment proves Turnstile and Access.
 
-Seed the remote database by exporting the local one and executing that dump
-remotely, because `pnpm migrate` and `pnpm import:songs` only write locally:
+### 6. Old clients and their cached pages
+
+The old service worker fetches navigations network-first and only falls back to its cache when the network fails. After the swap, a returning visitor therefore gets the new HTML from the network, and its hashed assets are fetched rather than served from the old cache. The new service worker then installs, claims the clients and deletes the outdated caches. No interim deployment is needed.
+
+The one residual case is a visitor who is fully offline during the swap: they keep the old cached book until they are online again, which is acceptable. Their `/api/songbook` request is network-first as well, so the worst outcome is the older saved copy for one visit.
+
+### 7. Swap the route
+
+Production is currently served by two Workers: `albins` owns `albins.app/*`, and `albins-api` owns the more specific `albins.app/api/unlock*` and `albins.app/api/songbook*`. A more specific route wins, so the new Worker does not receive songbook traffic until those two routes are removed. Swap in this order:
+
+1. Add the production route to `wrangler.jsonc`, rebuild and deploy. This takes over the apex; `/api/*` still goes to `albins-api` for a moment.
+2. Delete both routes from `albins-api` in Workers & Pages, Domains. `/api/songbook`, `/api/session` and `/api/config` then fall through to the new Worker.
+
+The window between the two is short and only breaks downloads that start in it. Do not remove the `albins-api` routes first: the old site would lose its API before the new Worker has the route.
+
+The route must live in the committed configuration, otherwise the next CI deploy uploads a Worker without it and the site goes dark:
+
+```jsonc
+"routes": [{ "pattern": "albins.app/*", "zone_name": "albins.app" }]
+```
 
 ```sh
-pnpm migrate && pnpm import:songs
-wrangler d1 export albins --local --output=dump.sql --skip-confirmation
-wrangler d1 execute albins --remote --file=dump.sql -y
-rm dump.sql
+pnpm build
+pnpm exec wrangler deploy --config dist/albins_single_worker/wrangler.json
 ```
 
-`wrangler.jsonc` carries the `albins.app/*` route, which is the cutover. A route
-intercepts the zone's requests before they reach the origin, so the apex keeps
-its existing DNS record and the cluster keeps running as the rollback path:
-delete the route, redeploy, and traffic returns to it.
+Deploying with the route replaces the old Worker for the apex. Remove the staging domain afterwards.
 
-`www.albins.app` is redirected to the apex by a zone level Redirect Rule with a
-`308`, preserving the path and query. Leave `www` unbound as a Worker custom
-domain, or its requests arrive with a hostname the Turnstile gate rejects, and
-keep its DNS record proxied so the rule runs.
+### 8. Verify and keep the rollback path
 
-## Continuous deployment
+Verify the production checklist again, then confirm the D1 row counts and that one new audit entry appears after an editor save. Keep the old Worker and its database for at least a week.
 
-The Worker is connected to this repository through Cloudflare Workers Builds, so
-a push builds and deploys it. Those settings live in the dashboard rather than in
-the repository, so they are recorded here, along with why they work.
+Rollback is the route: deploy the old configuration from the Payload checkout, reattach `albins.app/*` to `albins`, and re-add the two routes to `albins-api`. The old database is untouched. Any edit made on the new stack after the swap is not in the old database, so export or reconcile it before rolling back if edits have already happened.
 
-Workers Builds deploys `albins` only. The api Worker has no build step, so a push
-never deploys it: it is deployed by hand with
-`wrangler deploy -c wrangler.api.jsonc`, and its two routes are attached by that
-same command.
+### 9. Workers Builds
 
-| Setting | Value |
-| --- | --- |
-| Build command | `pnpm run build:worker` |
-| Deploy command | `npx wrangler deploy` |
-| Root directory | `/` |
-| Production branch | `main` |
-| Build variables | none |
+The repository is connected to Cloudflare Workers Builds, with `main` as the production branch, so a merge deploys. Cut over manually and only hand deployment back to CI once the new Worker is verified:
 
-No `PNPM_VERSION` build variable is needed. The build image ships pnpm 10.11.1 by
-default, and pnpm 10 cannot read this repository's `pnpm-workspace.yaml`, which
-carries `allowBuilds` and `patchedDependencies` but no `packages` field, so it
-stops with `ERROR packages field missing or empty`. The `packageManager` field in
-`package.json` overrides that default, and the build log confirms it: the build
-image reports `Detected the following tools from environment: pnpm@11.23.0`.
+1. Before merging anything, open the existing `albins` project under Workers & Pages and disable its automatic deployments (or point its production branch at a dead branch). Record its settings, because rollback may need them: build `pnpm run build:worker`, deploy `npx wrangler deploy`, root `/`.
+2. Do steps 1 to 8 above by hand. The old project stays disabled, so a push to `main` cannot redeploy the old stack or race the swap.
+3. Merge this branch to `main` with the production route already committed in `wrangler.jsonc`.
+4. Create a new Workers Builds project for this repository targeting the `albins-single-worker` Worker, root `/`, production branch `main`, with these values in **both** the `Production` and `Previews Base` scopes:
 
-The build command has to be `build:worker`, not `build`. The entry point in
-`wrangler.jsonc` is `.open-next/worker.js`, which only the OpenNext step writes,
-and the OpenNext build runs the package `build` script itself, so pointing the
-pipeline at `build` both omits the Worker bundle and risks recursion.
+   | Setting | Value |
+   | --- | --- |
+   | Build command | `pnpm install --frozen-lockfile && pnpm build` |
+   | Deploy command | `pnpm exec wrangler deploy` |
+   | Build variables | none |
 
-These settings are scoped, and the dashboard shows a `Production` and a
-`Previews Base` tab for each of them. A pull request is built with the preview
-scope, so both tabs need the same values. Setting only `Production` leaves every
-pull request building with the plain Next.js build, which then has no Worker
-bundle for the deploy step to find, and the failure looks identical to a build
-command that was never changed at all.
+   The deploy reuses the configuration the Vite plugin writes during `pnpm build`, so it must run after the build in the same workspace. No build-time secret is needed; the Worker reads Turnstile and Access configuration at runtime.
+5. Push a no-op commit or use the manual deploy button and confirm the new build keeps the route and the Workers Logs show requests.
+6. Keep the old `albins` project disabled and its Worker deployed as the rollback target. Deleting it is a separate decision after a stable week.

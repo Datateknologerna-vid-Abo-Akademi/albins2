@@ -1,49 +1,27 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "albins",
-  "main": ".open-next/worker.js",
-  // OpenNext writes the Worker bundle and static assets here.
-  "compatibility_date": "2025-08-15",
-  "compatibility_flags": [
-    // Node.js APIs used by Payload and Next.js.
-    "nodejs_compat",
-    // Outbound fetch does not see private addresses.
-    "global_fetch_strictly_public"
-  ],
+  "name": "albins-single-worker",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/admin/api", "/admin/api/*"]
   },
-  "observability": {
-    "enabled": true
-  },
-  // The cutover. A route intercepts requests for the zone before they reach the
-  // origin, so the apex keeps its existing DNS record and the cluster keeps
-  // running as the rollback path: remove this route and traffic goes straight
-  // back to it.
-  "routes": [
-    {
-      "pattern": "albins.app/*",
-      "zone_name": "albins.app"
-    }
-  ],
-  // Public configuration. TURNSTILE_SECRET is not here: it is a secret and is
-  // set with `wrangler secret put TURNSTILE_SECRET`.
+  "observability": { "enabled": true, "traces": { "enabled": true, "head_sampling_rate": 0.1 } },
   "vars": {
-    // Rendered into the start screen. Public and safe to commit.
     "TURNSTILE_SITE_KEY": "0x4AAAAAAFXzEiqLnNlrl6Y1",
-    // Hostnames siteverify must report. The Worker is served from the apex
-    // only: www is redirected to it by a zone level Redirect Rule, so www must
-    // not be bound to the Worker. Never include localhost, 127.0.0.1 or
-    // example.com here.
-    "TURNSTILE_HOSTNAMES": "albins.app"
+    "TURNSTILE_HOSTNAMES": "albins.app",
+    "ACCESS_TEAM_DOMAIN": "https://datateknologerna.cloudflareaccess.com",
+    "ACCESS_AUD": "b0f6a0928813c80d35e54cd5c4e351f0543deb99ed5c34d6c9dc45aecce89403"
   },
-  // The `albins` D1 database in the Datateknologerna account, region EEUR.
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "albins",
-      "database_id": "db96f423-6b52-4848-83ce-7183b22bb79b"
-    }
-  ]
+  // The new albins-single-worker database in Datateknologerna, region EEUR.
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "albins-single-worker",
+    "database_id": "68ebc92a-acd6-40c3-a6d6-4f56168b610b",
+    "migrations_dir": "migrations"
+  }]
 }

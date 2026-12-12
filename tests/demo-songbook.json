@@ -1,0 +1,39 @@
+{
+  "id": 1,
+  "name": "Albins Demo",
+  "categories": [
+    {
+      "id": 10,
+      "name": "Bordssånger",
+      "order": 1,
+      "songs": [
+        {
+          "id": 42,
+          "title": "Månskensvisa",
+          "audio": null,
+          "author": "Demogruppen",
+          "category": 10,
+          "category_name": "Bordssånger",
+          "content": "<p>Kristallvinden över havet.<br />Vi sjunger tills solen stiger.</p>",
+          "melody": null,
+          "negative_page_number": -3,
+          "order": 1,
+          "page_number": 12
+        },
+        {
+          "id": 43,
+          "title": "Skymningssång",
+          "audio": null,
+          "author": null,
+          "category": 10,
+          "category_name": "Bordssånger",
+          "content": "<p>En stilla kväll vid stranden.</p>",
+          "melody": null,
+          "negative_page_number": null,
+          "order": 2,
+          "page_number": 13
+        }
+      ]
+    }
+  ]
+}
