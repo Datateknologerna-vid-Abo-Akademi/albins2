@@ -104,16 +104,14 @@ function PublicLayout() {
 }
 
 function SyncPanel({ book, home = false }: { book: BookState; home?: boolean }) {
-  const { edition, saved, stage, online, siteKey, message, download, challengeFailed, cancelChallenge } = book
+  const { edition, saved, stage, online, siteKey, message, download, challengeFailed } = book
   const ready = Boolean(edition)
   const canAct = online && (stage === 'idle' || stage === 'error')
   const pending = stage === 'opening' || stage === 'downloading' || stage === 'challenge'
   const retryFocus = useRef<HTMLButtonElement>(null)
-  const cancelFocus = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    if (stage === 'challenge' && panel.current?.contains(document.activeElement)) cancelFocus.current?.focus()
     if (stage === 'error' && document.activeElement === document.body) retryFocus.current?.focus()
   }, [stage])
 
@@ -135,14 +133,17 @@ function SyncPanel({ book, home = false }: { book: BookState; home?: boolean }) 
         onClick={() => { if (canAct) void download() }}>
         {action}
       </button>
-      {status && <p className="public-muted" role={message ? 'status' : undefined}>{status}</p>}
-      {ready && !online && <p className="public-muted">Offline · Showing {saved ? 'the saved songbook' : 'the songbook from this tab'}</p>}
-      {stage === 'challenge' && <>
-        <Verification siteKey={siteKey} onToken={download} onError={challengeFailed} />
-        <button className="public-secondary" type="button" ref={cancelFocus} onClick={() => {
-          cancelChallenge()
-          retryFocus.current?.focus()
-        }}>Cancel verification</button>
+      {home ? (status || stage === 'challenge') && (
+        // Absolutely placed so the extra verification chrome does not re-center
+        // the start screen when it appears.
+        <div className="public-sync-overlay">
+          {status && <p className="public-muted" role={message ? 'status' : undefined}>{status}</p>}
+          {stage === 'challenge' && <Verification siteKey={siteKey} onToken={download} onError={challengeFailed} />}
+        </div>
+      ) : <>
+        {status && <p className="public-muted" role={message ? 'status' : undefined}>{status}</p>}
+        {ready && !online && <p className="public-muted">Offline · Showing {saved ? 'the saved songbook' : 'the songbook from this tab'}</p>}
+        {stage === 'challenge' && <Verification siteKey={siteKey} onToken={download} onError={challengeFailed} />}
       </>}
     </section>
   )

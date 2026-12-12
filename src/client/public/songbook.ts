@@ -238,7 +238,5 @@ export function useSongbook() {
     setStage('error')
   }, [])
 
-  const cancelChallenge = useCallback(() => setStage('idle'), [])
-
-  return { edition, saved, stage, online, newEdition, partial, siteKey, message, download, challengeFailed, cancelChallenge }
+  return { edition, saved, stage, online, newEdition, partial, siteKey, message, download, challengeFailed }
 }
