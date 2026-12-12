@@ -241,10 +241,18 @@
   background: var(--public-panel);
   color: var(--public-ink);
 }
-.public-sync { display: grid; justify-items: start; gap: 0.85rem; max-width: 36rem; }
-.public-home .public-sync { justify-items: center; max-width: 29rem; }
+.public-sync { display: grid; justify-items: start; gap: 0.85rem; width: 100%; max-width: 36rem; }
+/* A shrink-to-fit grid made the verification iframe wider than its container,
+   which clipped it on mobile. Give the start screen column a real width. */
+.public-home .public-sync { justify-items: center; width: min(100%, 29rem); max-width: 29rem; }
 .public-sync--update { margin-block-start: 1.6rem; padding-block-start: 1rem; border-block-start: 1px solid var(--public-rule); }
-.public-verification { width: min(100%, 20rem); max-width: 100%; overflow-x: auto; }
+.public-verification {
+  display: flex;
+  justify-content: center;
+  width: min(100%, 20rem);
+  max-width: 100%;
+  min-height: 65px;
+}
 .public-edition-status {
   display: flex;
   align-items: center;
@@ -526,8 +534,4 @@
 
 @media (min-width: 48rem) {
   .public-nav a { min-height: clamp(48px, 10vh, 85px); }
-}
-
-@media (max-width: 23rem) {
-  .public-verification { width: calc(100vw - 1rem); max-width: none; margin-inline: -0.25rem; }
 }
