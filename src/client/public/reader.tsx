@@ -8,6 +8,22 @@ const PEEK_SCALE = 0.96
 const SWIPE_ANIMATION_MS = 500
 
 const idlePercent = 100 - PEEK_PERCENT
+
+/**
+ * The natural card height of a peeked sheet. A peek is absolutely positioned to
+ * the active card's box, so its own scrollHeight reports that box, not its
+ * content. Flipping it to static for one synchronous read gives the height it
+ * will have once it becomes the active card.
+ */
+function naturalHeight(element: HTMLElement): number {
+  const { position, inset } = element.style
+  element.style.position = 'static'
+  element.style.inset = 'auto'
+  const height = element.offsetHeight
+  element.style.position = position
+  element.style.inset = inset
+  return height
+}
 const parallax = PEEK_EDGE_PERCENT / idlePercent
 
 /**
@@ -23,6 +39,8 @@ export function Reader({ song, prev, next, onNavigate }: {
   onNavigate: (id: number) => void
 }) {
   const stack = useRef<HTMLDivElement>(null)
+  const prevSheet = useRef<HTMLElement | null>(null)
+  const nextSheet = useRef<HTMLElement | null>(null)
   const [stackWidth, setStackWidth] = useState(360)
   const [offset, setOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -46,6 +64,12 @@ export function Reader({ song, prev, next, onNavigate }: {
   }, [])
 
   useEffect(() => {
+    // The peek was already animated to the new card's height, so dropping the
+    // explicit height here cannot change the layout.
+    if (stack.current) {
+      stack.current.style.transition = ''
+      stack.current.style.height = ''
+    }
     setDragging(false)
     setAdvancing(null)
     setLocked(true)
@@ -69,6 +93,27 @@ export function Reader({ song, prev, next, onNavigate }: {
     if (advancing) return false
     const target = direction === 'prev' ? prev : next
     if (!target) return false
+
+    // Grow or shrink the stack to the incoming card while it slides in. Without
+    // this the new active card would snap to its own height at the swap.
+    const element = stack.current
+    const peek = direction === 'prev' ? prevSheet.current : nextSheet.current
+    if (element && peek) {
+      const current = element.getBoundingClientRect().height
+      const targetHeight = naturalHeight(peek)
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (reduced) {
+        element.style.transition = ''
+        element.style.height = ''
+      } else {
+        element.style.transition = 'none'
+        element.style.height = `${current}px`
+        void element.offsetHeight
+        element.style.transition = `height ${SWIPE_ANIMATION_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`
+        element.style.height = `${targetHeight}px`
+      }
+    }
+
     setStartOffset(offset)
     setAdvancing(direction)
     setDragging(false)
@@ -180,18 +225,18 @@ export function Reader({ song, prev, next, onNavigate }: {
   return (
     <div className="public-reader">
       <div className="public-stack" ref={stack}>
-        {prev && <article className="public-sheet public-sheet--peek" style={peek('prev', prev)} aria-hidden="true">{body(prev)}</article>}
+        {prev && <article ref={prevSheet} className="public-sheet public-sheet--peek" style={peek('prev', prev)} aria-hidden="true">{body(prev)}</article>}
         <article className={`public-sheet public-sheet--active${dragging ? ' public-sheet--dragging' : ''}${shuffle}`}
           style={activeStyle} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
           {body(song)}
         </article>
-        {next && <article className="public-sheet public-sheet--peek" style={peek('next', next)} aria-hidden="true">{body(next)}</article>}
+        {next && <article ref={nextSheet} className="public-sheet public-sheet--peek" style={peek('next', next)} aria-hidden="true">{body(next)}</article>}
       </div>
-      {prev && <div className="public-hint public-hint--left" aria-live="polite" style={{ opacity: 0.3 + rightProgress * 0.7 }}>
+      {prev && <div className="public-hint public-hint--left" aria-live="polite" style={{ opacity: advancing ? 0 : 0.3 + rightProgress * 0.7 }}>
         <p className="public-hint-label">Swipe right for previous</p>
         <p className="public-hint-title">{prev.title}{prev.page_number !== null && <span> · Page {prev.page_number}</span>}</p>
       </div>}
-      {next && <div className="public-hint public-hint--right" aria-live="polite" style={{ opacity: 0.3 + leftProgress * 0.7 }}>
+      {next && <div className="public-hint public-hint--right" aria-live="polite" style={{ opacity: advancing ? 0 : 0.3 + leftProgress * 0.7 }}>
         <p className="public-hint-label">Swipe left for next</p>
         <p className="public-hint-title">{next.title}{next.page_number !== null && <span> · Page {next.page_number}</span>}</p>
       </div>}

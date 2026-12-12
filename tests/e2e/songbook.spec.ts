@@ -87,10 +87,15 @@ test('reader arrows and swipe turn the page the same way', async ({ browser, bas
     }, { from, to })
   }
 
+  const stackHeight = () => page.evaluate(() => Math.round(document.querySelector('.public-stack')!.getBoundingClientRect().height))
   await swipe(320, 80)
+  // The stack must already have the incoming card's height when the swap happens.
+  await page.waitForTimeout(440)
+  const heightBeforeSwap = await stackHeight()
   await expect(page).toHaveURL(/\/song\/43$/)
   await expect(page.getByRole('heading', { name: 'Skymningssång' })).toBeVisible()
   expect(await titleSize('.public-sheet--active')).toBe(peekSize)
+  expect(Math.abs((await stackHeight()) - heightBeforeSwap)).toBeLessThanOrEqual(8)
 
   await swipe(80, 320)
   await expect(page).toHaveURL(/\/song\/42$/)
