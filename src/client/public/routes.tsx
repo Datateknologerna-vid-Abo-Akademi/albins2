@@ -286,8 +286,8 @@ function SongList({ matches, empty = 'No songs found in this category.', layout 
               <strong className="public-card-title">{song.title}</strong>
               <span className="public-card-line">Melody: {song.melody || 'Unknown'}</span>
             </>}
-            {song.page_number !== null && <span className="public-card-page">Page {song.page_number}</span>}
-            {song.negative_page_number !== null && <span className="public-card-page">Flipped Page {song.negative_page_number}</span>}
+            {song.page_number !== null && <span className="public-card-page" aria-label={`Page ${song.page_number}`}>{song.page_number}</span>}
+            {song.negative_page_number !== null && <span className="public-card-page" aria-label={`Flipped page ${song.negative_page_number}`}>{song.negative_page_number}</span>}
           </Link>
         </li>)}
       </ul>

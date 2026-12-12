@@ -234,11 +234,11 @@ export function Reader({ song, prev, next, onNavigate }: {
       </div>
       {prev && <div className="public-hint public-hint--left" aria-live="polite" style={{ opacity: advancing ? 0 : 0.3 + rightProgress * 0.7 }}>
         <p className="public-hint-label">Swipe right for previous</p>
-        <p className="public-hint-title">{prev.title}{prev.page_number !== null && <span> · Page {prev.page_number}</span>}</p>
+        <p className="public-hint-title">{prev.title}{prev.page_number !== null && <span aria-label={`page ${prev.page_number}`}> · p. {prev.page_number}</span>}</p>
       </div>}
       {next && <div className="public-hint public-hint--right" aria-live="polite" style={{ opacity: advancing ? 0 : 0.3 + leftProgress * 0.7 }}>
         <p className="public-hint-label">Swipe left for next</p>
-        <p className="public-hint-title">{next.title}{next.page_number !== null && <span> · Page {next.page_number}</span>}</p>
+        <p className="public-hint-title">{next.title}{next.page_number !== null && <span aria-label={`page ${next.page_number}`}> · p. {next.page_number}</span>}</p>
       </div>}
     </div>
   )
