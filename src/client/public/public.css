@@ -378,6 +378,10 @@
   inset: 0;
   z-index: 1;
   opacity: 0.45;
+  /* The neighbour keeps the active layout, so nothing reflows when it becomes
+     the active card. Only its transform and opacity differ, and the overflow
+     clip keeps taller songs inside the card. */
+  overflow: hidden;
   pointer-events: none;
   filter: saturate(0.9);
   transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 450ms ease;
@@ -420,8 +424,6 @@
   line-height: 1.15;
 }
 
-.public-song-header--peek { gap: 0.5rem; }
-.public-song-header--peek .public-song-title { font-size: clamp(1.3rem, 1rem + 1vw, 1.6rem); }
 
 .public-song-meta {
   display: flex;

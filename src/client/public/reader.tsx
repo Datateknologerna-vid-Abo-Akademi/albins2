@@ -149,7 +149,7 @@ export function Reader({ song, prev, next, onNavigate }: {
   const activeStyle: CSSProperties & Record<string, string | number | undefined> = {
     transform: `translateX(${offsetPercent}%) scale(${1 - progress * 0.06}) rotate(${offsetPercent * 0.01}deg)`,
     transition: transitions ? 'none' : 'transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 450ms ease',
-    opacity: 1 - progress * 0.2,
+    opacity: 1,
     zIndex: 2,
     '--public-swipe-progress': String(progress),
   }
@@ -171,21 +171,21 @@ export function Reader({ song, prev, next, onNavigate }: {
     const pull = direction === 'prev' ? rightProgress : leftProgress
     return {
       transform: `translateX(${edge + offsetPercent * parallax}%) scale(${PEEK_SCALE + (1 - PEEK_SCALE) * pull})`,
-      opacity: 0.15 + pull * 0.85,
+      opacity: 0.45 + pull * 0.55,
       transition: transitions ? 'none' : 'transform 450ms cubic-bezier(0.16, 1, 0.3, 1), opacity 450ms ease',
-      zIndex: pull > 0.01 ? 5 : 1,
+      zIndex: 1,
     }
   }
 
   return (
     <div className="public-reader">
       <div className="public-stack" ref={stack}>
-        {prev && <article className="public-sheet public-sheet--peek" style={peek('prev', prev)} aria-hidden="true">{body(prev, 'peek')}</article>}
+        {prev && <article className="public-sheet public-sheet--peek" style={peek('prev', prev)} aria-hidden="true">{body(prev)}</article>}
         <article className={`public-sheet public-sheet--active${dragging ? ' public-sheet--dragging' : ''}${shuffle}`}
           style={activeStyle} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
           {body(song)}
         </article>
-        {next && <article className="public-sheet public-sheet--peek" style={peek('next', next)} aria-hidden="true">{body(next, 'peek')}</article>}
+        {next && <article className="public-sheet public-sheet--peek" style={peek('next', next)} aria-hidden="true">{body(next)}</article>}
       </div>
       {prev && <div className="public-hint public-hint--left" aria-live="polite" style={{ opacity: 0.3 + rightProgress * 0.7 }}>
         <p className="public-hint-label">Swipe right for previous</p>
@@ -199,14 +199,13 @@ export function Reader({ song, prev, next, onNavigate }: {
   )
 }
 
-function body(song: Song, variant: 'active' | 'peek' = 'active') {
-  const Heading = variant === 'peek' ? 'h2' : 'h1'
+function body(song: Song) {
   const both = song.page_number !== null && song.negative_page_number !== null
   return (
     <>
-      <header className={`public-song-header${variant === 'peek' ? ' public-song-header--peek' : ''}`}>
+      <header className="public-song-header">
         {both && <div className="public-page-number public-page-number--header" aria-hidden="true">{song.page_number}</div>}
-        <Heading className="public-song-title" tabIndex={variant === 'active' ? -1 : undefined}>{song.title}</Heading>
+        <h1 className="public-song-title" tabIndex={-1}>{song.title}</h1>
         <div className="public-song-meta">
           {song.author && <p><strong>Author:</strong> {song.author}</p>}
           <p><strong>Mel:</strong> {song.melody || 'Unknown'}</p>

@@ -66,9 +66,15 @@ test('reader arrows and swipe turn the page the same way', async ({ browser, bas
   await page.goto('/song/42')
   await expect(page.getByRole('heading', { name: 'Månskensvisa' })).toBeVisible()
 
-  await page.keyboard.press('ArrowRight')
-  await expect(page).toHaveURL(/\/song\/43$/)
-  await expect(page.getByRole('heading', { name: 'Skymningssång' })).toBeVisible()
+  const titleSize = (selector: string) => page.evaluate((target) => {
+    const title = document.querySelector(target + ' .public-song-title')
+    return title ? getComputedStyle(title).fontSize : null
+  }, selector)
+
+  // The neighbour must already look like the card it becomes, or the swipe
+  // ends with a visible font and layout jump.
+  const peekSize = await titleSize('.public-stack > .public-sheet--peek:last-child')
+  expect(peekSize).not.toBeNull()
 
   const swipe = async (from: number, to: number) => {
     await page.evaluate(({ from, to }) => {
@@ -81,9 +87,18 @@ test('reader arrows and swipe turn the page the same way', async ({ browser, bas
     }, { from, to })
   }
 
+  await swipe(320, 80)
+  await expect(page).toHaveURL(/\/song\/43$/)
+  await expect(page.getByRole('heading', { name: 'Skymningssång' })).toBeVisible()
+  expect(await titleSize('.public-sheet--active')).toBe(peekSize)
+
   await swipe(80, 320)
   await expect(page).toHaveURL(/\/song\/42$/)
   await expect(page.getByRole('heading', { name: 'Månskensvisa' })).toBeVisible()
+
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/\/song\/43$/)
+  await expect(page.getByRole('heading', { name: 'Skymningssång' })).toBeVisible()
   await context.close()
 })
 
