@@ -118,6 +118,7 @@ function SyncPanel({ book, home = false }: { book: BookState; home?: boolean }) 
   const pending = stage === 'opening' || stage === 'downloading' || stage === 'challenge'
   const retryFocus = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLElement>(null)
+  const warmToken = useRef<{ token: string, at: number } | null>(null)
 
   useEffect(() => {
     if (stage === 'error' && document.activeElement === document.body) retryFocus.current?.focus()
@@ -138,15 +139,26 @@ function SyncPanel({ book, home = false }: { book: BookState; home?: boolean }) 
     <section className="public-sync" aria-label="Songbook" ref={panel}>
       <button className="public-primary" type="button" aria-disabled={!canAct} ref={retryFocus}
         aria-busy={stage === 'downloading' || undefined}
-        onClick={() => { if (canAct) void download() }}>
+        onClick={() => {
+          if (!canAct) return
+          const warm = warmToken.current
+          warmToken.current = null
+          const fresh = warm && Date.now() - warm.at < 240_000 ? warm.token : undefined
+          void download(fresh, Boolean(fresh))
+        }}>
         {action}
       </button>
-      {home ? (status || stage === 'challenge') && (
+      {home ? (status || stage === 'challenge' || (stage === 'idle' && !ready && siteKey)) && (
         // Absolutely placed so the extra verification chrome does not re-center
         // the start screen when it appears.
         <div className="public-sync-overlay">
           {status && <p className="public-muted" role={message ? 'status' : undefined}>{status}</p>}
           {stage === 'challenge' && <Verification siteKey={siteKey} onToken={download} onError={challengeFailed} />}
+          {stage === 'idle' && !ready && (
+            // Warm the challenge while the visitor is still on the start
+            // screen, so pressing the button can spend a ready token.
+            <Verification siteKey={siteKey} onToken={(token) => { warmToken.current = { token, at: Date.now() } }} onError={() => undefined} />
+          )}
         </div>
       ) : <>
         {status && <p className="public-muted" role={message ? 'status' : undefined}>{status}</p>}

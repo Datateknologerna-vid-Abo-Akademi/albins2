@@ -152,7 +152,7 @@ export function useSongbook() {
     }
   }, [edition])
 
-  const download = useCallback(async (token?: string) => {
+  const download = useCallback(async (token?: string, allowRetry = false) => {
     if (request.current) return
     if (!navigator.onLine) {
       setMessage('Connect to the internet and try again.')
@@ -167,13 +167,19 @@ export function useSongbook() {
     setStage('downloading')
     setMessage('')
     try {
-      if (token) {
-        const response = await api.api.session.$post({ json: { token } }, { init })
+      // A warm token came from a challenge that ran before the press. If it
+      // has gone stale, fall back to the normal challenge instead of failing.
+      let proof = token
+      if (proof) {
+        const response = await api.api.session.$post({ json: { token: proof } }, { init })
         if (!response.ok) {
           if (!active()) return
-          setMessage('Verification failed. Please try again.')
-          setStage('error')
-          return
+          if (!allowRetry) {
+            setMessage('Verification failed. Please try again.')
+            setStage('error')
+            return
+          }
+          proof = undefined
         }
       }
 
@@ -181,7 +187,7 @@ export function useSongbook() {
       // arrives. Songs are fetched immediately after, while the visitor is
       // already using the categories.
       const response = await api.api.songbook.summary.$get(undefined, { init })
-      if (response.status === 401 && !token) {
+      if (response.status === 401 && !proof) {
         if (!siteKey) {
           const config = await api.api.config.$get(undefined, { init })
           if (!config.ok) throw new Error('Verification configuration unavailable')
