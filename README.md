@@ -148,29 +148,36 @@ their address to the policy; no Cloudflare account is needed for them.
 
 ## Deploying
 
-```sh
-pnpm build
-pnpm exec wrangler deploy --config dist/albins/wrangler.json
-```
-
-Deploys from this checkout are manual. The Workers Builds project for this
-Worker does not exist yet; the old `albins` project is disconnected from git.
-When the project is created, it should use root `/`, production branch `main`,
-and the same values in both the Production and Previews Base scopes:
+Pushes to `main` deploy automatically. The Workers Builds project is attached
+to the `albins` Worker with root `/`, production branch `main`, and:
 
 | Setting | Value |
 | --- | --- |
 | Build command | `pnpm install --frozen-lockfile && pnpm build` |
-| Deploy command | `pnpm exec wrangler deploy` |
+| Deploy command | `pnpm exec wrangler deploy --config dist/albins/wrangler.json` |
 
-The deploy step reads the configuration the Vite plugin writes during the
-build, so it must run in the same workspace after the build.
+The deploy reads the configuration the Vite plugin writes during the build, so
+the deploy step must run in the same workspace after the build. Only `main`
+starts a build; pushes to other branches do not deploy.
 
-Rollback is a routing change. The old `albins` and `albins-api` Workers are
-still deployed with no routes, and the old D1 database is untouched. Point
-`albins.app/*` back at `albins` and re-add the two `albins-api` routes
-(`albins.app/api/songbook*`, `albins.app/api/unlock*`). Anything written on the
-new stack after the cutover is not in the old database.
+To deploy by hand from a checkout:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm exec wrangler deploy --config dist/albins/wrangler.json
+```
+
+Rolling back the current app is a Worker version rollback, either through the
+dashboard or `pnpm exec wrangler rollback --name albins`, or by redeploying the
+previous commit through Workers Builds.
+
+The old Payload deployment is gone: its `albins` and `albins-api` Workers were
+deleted when the new Worker took the name. The code remains in git history (the
+last Payload commit is `e19fd2f`), and the old D1 database `albins` still holds
+the pre-cutover data. Restoring that stack means deploying those commits as
+Workers again and pointing `albins.app/*` at them; anything written on the new
+stack since the cutover lives only in `albins-single-worker`.
 
 `archive.albins.app` is a separate archive Worker and is not part of this app.
 
@@ -220,4 +227,4 @@ Until December 2026 the site ran on Payload and Next.js across two Workers, a
 separate API and a separate database. This repository replaced that stack with
 the single Worker described above, imported the corpus into
 the Worker `albins`, and moved the `albins.app/*` route to it. The old Workers
-and database remain as the rollback path described under Deploying.
+are gone; the old database remains as a data backup.
