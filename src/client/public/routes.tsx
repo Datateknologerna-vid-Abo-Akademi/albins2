@@ -123,10 +123,9 @@ function SyncPanel({ book, home = false }: { book: BookState; home?: boolean }) 
     return <p className="public-edition-status"><Icon name="check" />Offline · Showing the saved songbook</p>
   }
   // Fetching happens in the background, so the button never says "download".
-  const action = stage === 'opening' ? 'Opening…'
-    : stage === 'downloading' ? 'Opening…'
-      : stage === 'error' ? 'Try again'
-        : ready && saved ? 'Skål!' : 'Skål!'
+  const action = stage === 'downloading' ? 'Opening…'
+    : stage === 'error' ? 'Try again'
+      : 'Skål!'
   const status = stage === 'challenge' ? 'Verifying…' : message
 
   return (

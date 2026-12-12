@@ -11,6 +11,9 @@
     "run_worker_first": ["/api", "/api/*", "/admin/api", "/admin/api/*"]
   },
   "observability": { "enabled": true, "traces": { "enabled": true, "head_sampling_rate": 0.1 } },
+  // The production route. It stays in the committed config so a CI deploy cannot
+  // upload a Worker without it. Deploying this build serves albins.app.
+  "routes": [{ "pattern": "albins.app/*", "zone_name": "albins.app" }],
   "vars": {
     "TURNSTILE_SITE_KEY": "0x4AAAAAAFXzEiqLnNlrl6Y1",
     "TURNSTILE_HOSTNAMES": "albins.app",
