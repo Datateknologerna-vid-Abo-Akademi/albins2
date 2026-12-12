@@ -150,7 +150,7 @@ their address to the policy; no Cloudflare account is needed for them.
 
 ```sh
 pnpm build
-pnpm exec wrangler deploy --config dist/albins_single_worker/wrangler.json
+pnpm exec wrangler deploy --config dist/albins/wrangler.json
 ```
 
 Deploys from this checkout are manual. The Workers Builds project for this
@@ -219,5 +219,5 @@ import script.
 Until December 2026 the site ran on Payload and Next.js across two Workers, a
 separate API and a separate database. This repository replaced that stack with
 the single Worker described above, imported the corpus into
-`albins-single-worker`, and moved the `albins.app/*` route to it. The old
-Workers and database remain as the rollback path described under Deploying.
+the Worker `albins`, and moved the `albins.app/*` route to it. The old Workers
+and database remain as the rollback path described under Deploying.
