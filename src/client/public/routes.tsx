@@ -53,6 +53,14 @@ function PublicLayout() {
   const main = useRef<HTMLElement>(null)
   const lastView = useRef({ path, ready: Boolean(library) })
 
+  // The songbook is read like a page, not a document list: keep the scroll
+  // working but hide the desktop scrollbar while these routes are mounted.
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('public-scroll')
+    return () => root.classList.remove('public-scroll')
+  }, [])
+
   useEffect(() => {
     if (!library) return
     if (typeof window.requestIdleCallback === 'function') {

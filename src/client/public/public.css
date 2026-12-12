@@ -9,6 +9,29 @@
 :where(body) { margin: 0; }
 
 /* The pathless public layout wraps all five songbook routes, never the admin. */
+/* Reserve the scrollbar's space so its appearance during a height change
+   cannot re-center the page, and hide it only while the reader animates. */
+html.public-scroll {
+  scrollbar-gutter: stable;
+}
+
+/* Transparent, not removed: the bar keeps its space, so hiding it mid
+   animation cannot change the page width. */
+html.public-scroll.public-scrollbar-hidden,
+html.public-scroll.public-scrollbar-hidden body {
+  scrollbar-color: transparent transparent;
+}
+
+html.public-scroll.public-scrollbar-hidden::-webkit-scrollbar,
+html.public-scroll.public-scrollbar-hidden body::-webkit-scrollbar {
+  background: transparent;
+}
+
+html.public-scroll.public-scrollbar-hidden::-webkit-scrollbar-thumb,
+html.public-scroll.public-scrollbar-hidden body::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
 .public-app {
   --public-bg: #0b1020;
   --public-panel: #111e35;

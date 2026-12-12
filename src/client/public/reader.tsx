@@ -89,6 +89,13 @@ export function Reader({ song, prev, next, onNavigate }: {
     if (unlockFrame.current !== null) window.cancelAnimationFrame(unlockFrame.current)
   }, [])
 
+  useEffect(() => {
+    if (!advancing) return
+    const root = document.documentElement
+    root.classList.add('public-scrollbar-hidden')
+    return () => root.classList.remove('public-scrollbar-hidden')
+  }, [advancing])
+
   const navigate = useCallback((direction: 'prev' | 'next'): boolean => {
     if (advancing) return false
     const target = direction === 'prev' ? prev : next
